@@ -1,0 +1,30 @@
+# build products
+/build/
+/.build-slices/
+/.ipa-stage/
+/.deb-stage/
+*.ipa
+*.deb
+*.app
+
+# toolchain / local
+*.o
+*.d
+*.a
+.theos/
+
+# editor / OS
+.DS_Store
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+*.xcuserstate
+xcuserdata/
+
+# local secrets / machine paths (if ever added)
+config.local.*
+*.pem
+*.p12
+*.mobileprovision
