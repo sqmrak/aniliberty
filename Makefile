@@ -12,7 +12,7 @@ CFLAGS := -fno-objc-arc -fblocks -Wall -Wextra -O2 $(ARCH) -isysroot $(SDK) -Iap
 LDFLAGS := $(ARCH) -isysroot $(SDK) \
            -framework UIKit -framework Foundation -framework CFNetwork \
            -framework CoreGraphics -framework CoreMedia -framework QuartzCore \
-           -framework MediaPlayer
+           -framework MediaPlayer -weak_framework AVFoundation
 
 APP_SRC := app/app_main.m app/al_api.m app/al_library.m app/al_stream_proxy.m app/al_theme.m \
             app/catalog_vc.m app/title_vc.m app/library_vc.m app/watching_vc.m app/downloads_vc.m \

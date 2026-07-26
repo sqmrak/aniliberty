@@ -14,6 +14,9 @@ static inline BOOL ALIsPad(void) {
 
 #define ALThemeDarkKey @"ALDarkTheme"
 #define ALThemeDidChangeNotification @"ALThemeDidChangeNotification"
+#define ALPlayerShowOpeningKey @"ALPlayerShowOpeningButton"
+#define ALPlayerShowEndingKey @"ALPlayerShowEndingButton"
+#define ALPlayerAutoplayTitleKey @"ALPlayerAutoplayFromTitle"
 
 static inline BOOL ALDarkTheme(void) {
     return [[NSUserDefaults standardUserDefaults] boolForKey:ALThemeDarkKey];
@@ -25,6 +28,29 @@ static inline void ALSetDarkTheme(BOOL dark) {
     [defaults synchronize];
     [[NSNotificationCenter defaultCenter]
      postNotificationName:ALThemeDidChangeNotification object:nil];
+}
+
+/* player preferences default to current behavior */
+static inline BOOL ALPlayerShowOpeningButton(void) {
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:ALPlayerShowOpeningKey];
+    return !value || [value boolValue];
+}
+
+static inline BOOL ALPlayerShowEndingButton(void) {
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:ALPlayerShowEndingKey];
+    return !value || [value boolValue];
+}
+
+static inline BOOL ALPlayerAutoplayFromTitle(void) {
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:ALPlayerAutoplayTitleKey];
+    return !value || [value boolValue];
+}
+
+static inline void ALSetPlayerPreference(NSString *key, BOOL value) {
+    if (!key.length) return;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults setBool:value forKey:key];
+    [defaults synchronize];
 }
 
 static inline UIColor *ALBackground(void) {

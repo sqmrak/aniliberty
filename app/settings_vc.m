@@ -44,6 +44,18 @@
     ALApplyThemeToWindow(window);
 }
 
+- (void)openingSwitchChanged:(UISwitch *)sender {
+    ALSetPlayerPreference(ALPlayerShowOpeningKey, sender.on);
+}
+
+- (void)endingSwitchChanged:(UISwitch *)sender {
+    ALSetPlayerPreference(ALPlayerShowEndingKey, sender.on);
+}
+
+- (void)autoplaySwitchChanged:(UISwitch *)sender {
+    ALSetPlayerPreference(ALPlayerAutoplayTitleKey, sender.on);
+}
+
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [super dealloc];
@@ -51,13 +63,14 @@
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return 3;
+    return 4;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
     if (section == 0) return 1;
-    if (section == 1) return 1;
+    if (section == 1) return 3;
+    if (section == 2) return 1;
     return 2;
 }
 
@@ -72,7 +85,8 @@
     header.backgroundColor = [UIColor clearColor];
     UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(20, 6, 280, 20)] autorelease];
     if (section == 0) label.text = @"Внешний вид";
-    else if (section == 1) label.text = @"Подключение";
+    else if (section == 1) label.text = @"Плеер";
+    else if (section == 2) label.text = @"Подключение";
     else label.text = @"AniLiberty";
     label.textColor = ALAccent();
     label.backgroundColor = [UIColor clearColor];
@@ -114,11 +128,31 @@
           forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = segment;
     } else if (indexPath.section == 1) {
+        UISwitch *toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+        toggle.onTintColor = ALAccent();
+        cell.accessoryView = toggle;
+        if (indexPath.row == 0) {
+            cell.textLabel.text = @"Пропуск заставки";
+            toggle.on = ALPlayerShowOpeningButton();
+            [toggle addTarget:self action:@selector(openingSwitchChanged:)
+             forControlEvents:UIControlEventValueChanged];
+        } else if (indexPath.row == 1) {
+            cell.textLabel.text = @"Пропуск концовки";
+            toggle.on = ALPlayerShowEndingButton();
+            [toggle addTarget:self action:@selector(endingSwitchChanged:)
+             forControlEvents:UIControlEventValueChanged];
+        } else {
+            cell.textLabel.text = @"Автопродолжение";
+            toggle.on = ALPlayerAutoplayFromTitle();
+            [toggle addTarget:self action:@selector(autoplaySwitchChanged:)
+             forControlEvents:UIControlEventValueChanged];
+        }
+    } else if (indexPath.section == 2) {
         cell.textLabel.text = @"API";
         cell.detailTextLabel.text = @"публичный v1";
     } else if (indexPath.row == 0) {
         cell.textLabel.text = @"Версия";
-        cell.detailTextLabel.text = @"aniliberty-v1.0.0-stable";
+        cell.detailTextLabel.text = @"aniliberty-v1.0.1-stable";
     } else {
         cell.textLabel.text = @"О приложении";
         cell.detailTextLabel.text = @"AniLiberty";
@@ -137,7 +171,7 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 2 && indexPath.row == 1)
+    if (indexPath.section == 3 && indexPath.row == 1)
         [self.navigationController pushViewController:[[[ALAboutViewController alloc] init]
                                                        autorelease] animated:YES];
 }
