@@ -6,7 +6,8 @@
 typedef enum {
     ALLibraryStatusNone = 0,
     ALLibraryStatusWatchLater = 1,
-    ALLibraryStatusWatched = 2
+    ALLibraryStatusWatched = 2,
+    ALLibraryStatusWatching = 3
 } ALLibraryStatus;
 
 @interface ALLibraryStore : NSObject

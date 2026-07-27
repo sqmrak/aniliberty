@@ -46,7 +46,13 @@ static id ALPlistValue(id value) {
 + (NSArray *)entriesForStatus:(ALLibraryStatus)status {
     NSMutableArray *result = [NSMutableArray array];
     for (NSDictionary *entry in [[self entries] allValues]) {
-        if ([[entry objectForKey:@"status"] integerValue] == (NSInteger)status)
+        NSInteger entryStatus = [[entry objectForKey:@"status"] integerValue];
+        BOOL hasProgress = [entry objectForKey:@"episode"] != nil;
+        BOOL matches = entryStatus == (NSInteger)status;
+        if (status == ALLibraryStatusWatching)
+            matches = entryStatus == ALLibraryStatusWatching ||
+                      (hasProgress && entryStatus == ALLibraryStatusNone);
+        if (matches)
             [result addObject:entry];
     }
     [result sortUsingComparator:^NSComparisonResult(id a, id b) {
@@ -121,7 +127,9 @@ static id ALPlistValue(id value) {
 + (NSArray *)watchingEntries {
     NSMutableArray *result = [NSMutableArray array];
     for (NSDictionary *entry in [[self entries] allValues]) {
-        if ([[entry objectForKey:@"episode"] isKindOfClass:[NSDictionary class]])
+        NSInteger status = [[entry objectForKey:@"status"] integerValue];
+        if ([[entry objectForKey:@"episode"] isKindOfClass:[NSDictionary class]] &&
+            status != ALLibraryStatusWatchLater && status != ALLibraryStatusWatched)
             [result addObject:entry];
     }
     [result sortUsingComparator:^NSComparisonResult(id a, id b) {
@@ -144,6 +152,9 @@ static id ALPlistValue(id value) {
     NSMutableDictionary *entries = [self entries];
     NSDictionary *old = [entries objectForKey:code];
     if (old) [snapshot addEntriesFromDictionary:old];
+    if ([[snapshot objectForKey:@"status"] integerValue] == ALLibraryStatusNone)
+        [snapshot setObject:[NSNumber numberWithInteger:ALLibraryStatusWatching]
+                     forKey:@"status"];
     [snapshot setObject:episode forKey:@"episode"];
     [snapshot setObject:[NSNumber numberWithDouble:MAX(0.0, time)] forKey:@"playbackTime"];
     [snapshot setObject:[NSNumber numberWithDouble:MAX(0.0, duration)] forKey:@"duration"];

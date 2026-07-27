@@ -12,7 +12,6 @@
     UILabel *_libraryStatusLabel;
     UIView *_titleHeader;
     CGFloat _lastHeaderWidth;
-    BOOL _didAutoResume;
     BOOL _layoutBusy;
 }
 - (id)initWithTitle:(NSDictionary *)title;

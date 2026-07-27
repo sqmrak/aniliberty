@@ -16,7 +16,6 @@ static inline BOOL ALIsPad(void) {
 #define ALThemeDidChangeNotification @"ALThemeDidChangeNotification"
 #define ALPlayerShowOpeningKey @"ALPlayerShowOpeningButton"
 #define ALPlayerShowEndingKey @"ALPlayerShowEndingButton"
-#define ALPlayerAutoplayTitleKey @"ALPlayerAutoplayFromTitle"
 
 static inline BOOL ALDarkTheme(void) {
     return [[NSUserDefaults standardUserDefaults] boolForKey:ALThemeDarkKey];
@@ -38,11 +37,6 @@ static inline BOOL ALPlayerShowOpeningButton(void) {
 
 static inline BOOL ALPlayerShowEndingButton(void) {
     id value = [[NSUserDefaults standardUserDefaults] objectForKey:ALPlayerShowEndingKey];
-    return !value || [value boolValue];
-}
-
-static inline BOOL ALPlayerAutoplayFromTitle(void) {
-    id value = [[NSUserDefaults standardUserDefaults] objectForKey:ALPlayerAutoplayTitleKey];
     return !value || [value boolValue];
 }
 
@@ -181,16 +175,19 @@ static inline UIBarButtonItem *ALRedBarButtonItem(NSString *title, id target, SE
 }
 
 static inline UIImage *ALPlaceholderImage(void) {
-    static UIImage *image;
-    if (image) return image;
+    static UIImage *lightImage;
+    static UIImage *darkImage;
+    UIImage **slot = ALDarkTheme() ? &darkImage : &lightImage;
+    if (*slot) return *slot;
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(64, 64), YES, 0);
-    [ALColor(0.93f, 0.93f, 0.93f, 1.0f) setFill];
+    [ALDarkTheme() ? ALColor(0.19f, 0.19f, 0.21f, 1.0f)
+                   : ALColor(0.93f, 0.93f, 0.93f, 1.0f) setFill];
     UIRectFill(CGRectMake(0, 0, 64, 64));
     [ALAccent() setFill];
     UIRectFill(CGRectMake(0, 56, 64, 8));
-    image = [UIGraphicsGetImageFromCurrentImageContext() retain];
+    *slot = [UIGraphicsGetImageFromCurrentImageContext() retain];
     UIGraphicsEndImageContext();
-    return image;
+    return *slot;
 }
 
 static inline NSString *ALString(id value) {

@@ -21,6 +21,8 @@
         self.backgroundColor = [UIColor clearColor];
         self.contentView.backgroundColor = [UIColor clearColor];
         self.selectionStyle = UITableViewCellSelectionStyleGray;
+        self.backgroundView = ALCellBackground(NO);
+        self.selectedBackgroundView = ALCellBackground(YES);
         _poster = [[UIImageView alloc] initWithImage:ALPlaceholderImage()];
         _poster.contentMode = UIViewContentModeScaleAspectFill;
         _poster.clipsToBounds = YES;
@@ -82,6 +84,9 @@
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    _title.textColor = ALText();
+    _meta.textColor = ALAccent();
+    _poster.layer.borderColor = ALAccent().CGColor;
     CGRect bounds = self.contentView.bounds;
     CGFloat side = MIN(72.0f, MAX(64.0f, bounds.size.height - 16.0f));
     CGFloat top = floorf((bounds.size.height - side) / 2.0f);
@@ -103,6 +108,7 @@
 
 @interface ALLibraryViewController ()
 - (void)reloadLibrary;
+- (ALLibraryStatus)statusForSection:(NSInteger)section;
 @end
 
 @implementation ALLibraryViewController
@@ -135,14 +141,20 @@
     [self.tableView reloadData];
 }
 
+- (ALLibraryStatus)statusForSection:(NSInteger)section {
+    if (section == 0) return ALLibraryStatusWatching;
+    if (section == 1) return ALLibraryStatusWatchLater;
+    return ALLibraryStatusWatched;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     (void)tableView;
-    return 2;
+    return 3;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
-    ALLibraryStatus status = section == 0 ? ALLibraryStatusWatchLater : ALLibraryStatusWatched;
+    ALLibraryStatus status = [self statusForSection:section];
     return [[ALLibraryStore entriesForStatus:status] count];
 }
 
@@ -153,7 +165,8 @@
     header.backgroundColor = [UIColor clearColor];
     UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(16, 7,
                                                                   self.view.bounds.size.width - 32, 22)] autorelease];
-    label.text = section == 0 ? @"Посмотреть позже" : @"Просмотрено";
+    label.text = section == 0 ? @"Смотрю" :
+                 (section == 1 ? @"Планирую смотреть" : @"Просмотрено");
     label.textColor = ALAccent();
     label.font = [UIFont boldSystemFontOfSize:14.0f];
     label.backgroundColor = [UIColor clearColor];
@@ -178,16 +191,14 @@
     if (!cell)
         cell = [[[ALLibraryCell alloc] initWithStyle:UITableViewCellStyleDefault
                                     reuseIdentifier:cellID] autorelease];
-    ALLibraryStatus status = indexPath.section == 0 ? ALLibraryStatusWatchLater
-                                                     : ALLibraryStatusWatched;
+    ALLibraryStatus status = [self statusForSection:indexPath.section];
     [cell setEntry:[[ALLibraryStore entriesForStatus:status] objectAtIndex:indexPath.row]];
     return cell;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    ALLibraryStatus status = indexPath.section == 0 ? ALLibraryStatusWatchLater
-                                                     : ALLibraryStatusWatched;
+    ALLibraryStatus status = [self statusForSection:indexPath.section];
     NSDictionary *entry = [[ALLibraryStore entriesForStatus:status] objectAtIndex:indexPath.row];
     [self.navigationController pushViewController:[[[ALTitleViewController alloc]
         initWithTitle:entry] autorelease] animated:YES];
