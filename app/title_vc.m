@@ -33,6 +33,12 @@ static NSString *ALPlayerTimeString(NSTimeInterval time) {
     return [NSString stringWithFormat:@"%ld:%02ld", (long)minutes, (long)seconds];
 }
 
+static CGFloat ALTitleContentWidth(UIView *view, UITableView *tableView) {
+    CGFloat width = tableView.bounds.size.width;
+    if (width < 1.0f) width = view.bounds.size.width;
+    return MAX(320.0f, width);
+}
+
 /* skip non-dict api values */
 static id ALDictValue(id root, NSString *key) {
     if (![root isKindOfClass:[NSDictionary class]] || !key.length) return nil;
@@ -92,7 +98,103 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     return @"";
 }
 
-@interface ALPlayerViewController : UIViewController <UIActionSheetDelegate> {
+@class ALEpisodePickerViewController;
+
+@protocol ALEpisodePickerDelegate <NSObject>
+- (void)episodePicker:(ALEpisodePickerViewController *)picker
+ didSelectEpisodeAtIndex:(NSUInteger)index;
+@end
+
+@interface ALEpisodePickerViewController : UITableViewController {
+    NSArray *_episodes;
+    NSUInteger _selectedIndex;
+    id<ALEpisodePickerDelegate> _delegate;
+}
+- (id)initWithEpisodes:(NSArray *)episodes selectedIndex:(NSUInteger)index;
+- (void)setDelegate:(id<ALEpisodePickerDelegate>)delegate;
+@end
+
+@implementation ALEpisodePickerViewController
+
+- (id)initWithEpisodes:(NSArray *)episodes selectedIndex:(NSUInteger)index {
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _episodes = [episodes copy];
+        _selectedIndex = _episodes.count ? MIN(index, _episodes.count - 1) : 0;
+    }
+    return self;
+}
+
+- (void)setDelegate:(id<ALEpisodePickerDelegate>)delegate {
+    _delegate = delegate;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Выбор серии";
+    self.tableView.rowHeight = 58.0f;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+    self.tableView.backgroundView = ALTableBackground();
+    self.tableView.backgroundColor = ALBackground();
+    self.navigationItem.leftBarButtonItem = ALRedBarButtonItem(@"Отмена", self,
+                                                                 @selector(cancelPressed), 78.0f);
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    (void)tableView; (void)section;
+    return _episodes.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    static NSString *cellID = @"AniLibertyEpisodePickerCell";
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
+    if (!cell)
+        cell = [[[ALThemeCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+                                   reuseIdentifier:cellID] autorelease];
+    NSDictionary *episode = [_episodes objectAtIndex:indexPath.row];
+    NSString *number = ALString([episode objectForKey:@"number"]);
+    NSString *name = ALString([episode objectForKey:@"name"]);
+    cell.textLabel.text = number.length ? [NSString stringWithFormat:@"Серия %@", number]
+                                        : @"Серия";
+    cell.detailTextLabel.text = name.length ? name : @"Без названия";
+    cell.textLabel.textColor = ALText();
+    cell.detailTextLabel.textColor = ALMutedText();
+    cell.textLabel.numberOfLines = 1;
+    cell.detailTextLabel.numberOfLines = 1;
+    cell.textLabel.lineBreakMode = (NSLineBreakMode)UILineBreakModeTailTruncation;
+    cell.detailTextLabel.lineBreakMode = (NSLineBreakMode)UILineBreakModeTailTruncation;
+    cell.backgroundColor = ALSurface();
+    cell.contentView.backgroundColor = [UIColor clearColor];
+    cell.backgroundView = ALCellBackground(NO);
+    cell.selectedBackgroundView = ALCellBackground(YES);
+    cell.accessoryType = (NSUInteger)indexPath.row == _selectedIndex
+        ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (_delegate)
+        [_delegate episodePicker:self didSelectEpisodeAtIndex:indexPath.row];
+}
+
+- (void)cancelPressed {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)orientation {
+    return orientation != UIInterfaceOrientationPortraitUpsideDown || ALIsPad();
+}
+
+- (void)dealloc {
+    [_episodes release];
+    [super dealloc];
+}
+
+@end
+
+@interface ALPlayerViewController : UIViewController <UIActionSheetDelegate, ALEpisodePickerDelegate> {
     NSString *_sourceURL;
     NSString *_localURL;
     NSString *_qualityKey;
@@ -112,7 +214,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     UIButton *_forwardButton;
     UIButton *_endingButton;
     UIButton *_topOpeningButton;
-    UIButton *_topEndingButton;
     UIButton *_settingsButton;
     UIButton *_episodeButton;
     UIButton *_exitButton;
@@ -160,6 +261,8 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 - (void)settingsTapped:(id)sender;
 - (void)selectQualityKey:(NSString *)key;
 - (void)episodeTapped:(id)sender;
+- (void)episodePicker:(ALEpisodePickerViewController *)picker
+ didSelectEpisodeAtIndex:(NSUInteger)index;
 - (void)persistMovieState;
 - (void)audioSessionInterrupted:(NSNotification *)notification;
 - (void)exitTapped:(id)sender;
@@ -467,22 +570,15 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     _endingButton.titleLabel.font = [UIFont boldSystemFontOfSize:11.0f];
     [_endingButton addTarget:self action:@selector(skipEndingTapped:)
              forControlEvents:UIControlEventTouchUpInside];
-    [_controlsBar addSubview:_endingButton];
+    [movieView addSubview:_endingButton];
 
-    _topOpeningButton = [ALPlayerTextButton(@"пропустить оппенинг") retain];
+    _topOpeningButton = [ALPlayerTextButton(@"пропустить заставку") retain];
     _topOpeningButton.titleLabel.font = [UIFont boldSystemFontOfSize:11.0f];
-    _topOpeningButton.accessibilityLabel = @"пропустить оппенинг";
+    _topOpeningButton.accessibilityLabel = @"пропустить заставку";
     [_topOpeningButton addTarget:self action:@selector(skipOpeningTapped:)
                 forControlEvents:UIControlEventTouchUpInside];
     _topOpeningButton.hidden = YES;
     [movieView addSubview:_topOpeningButton];
-
-    _topEndingButton = [ALPlayerTextButton(@"концовка") retain];
-    _topEndingButton.accessibilityLabel = @"пропустить концовку";
-    [_topEndingButton addTarget:self action:@selector(skipEndingTapped:)
-                forControlEvents:UIControlEventTouchUpInside];
-    _topEndingButton.hidden = YES;
-    [movieView addSubview:_topEndingButton];
 
     _settingsButton = [ALPlayerTextButton(@"настройки") retain];
     _settingsButton.accessibilityLabel = @"настройки плеера";
@@ -587,12 +683,12 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     if (_rewindButton) _rewindButton.frame = CGRectMake(14, 47, 48, 44);
     if (_playButton) _playButton.frame = CGRectMake(floorf((width - 58) / 2.0f), 42, 58, 50);
     if (_forwardButton) _forwardButton.frame = CGRectMake(width - 62, 47, 48, 44);
-    if (_endingButton) _endingButton.frame = CGRectMake(width - 180, 54, 112, 28);
+    CGFloat skipY = MAX(10.0f, fullHeight - height - 34.0f);
+    if (_topOpeningButton)
+        _topOpeningButton.frame = CGRectMake(12, skipY, 132, 30);
+    if (_endingButton) _endingButton.frame = CGRectMake(width - 144, skipY, 132, 30);
     CGFloat topY = !_controlsBar.hidden ? (portrait ? 46.0f : 28.0f) : 12.0f;
     if (_exitButton) _exitButton.frame = CGRectMake(10, topY, 64, 30);
-    if (_topOpeningButton)
-        _topOpeningButton.frame = CGRectMake(floorf((width - 170.0f) / 2.0f), 12, 170, 30);
-    if (_topEndingButton) _topEndingButton.frame = CGRectMake(width - 194, topY, 108, 30);
     if (_settingsButton)
         _settingsButton.frame = CGRectMake(floorf((width - 82.0f) / 2.0f), topY, 82, 30);
     if (_episodeButton) _episodeButton.frame = CGRectMake(width - 82, topY, 72, 30);
@@ -645,7 +741,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     [_forwardButton removeFromSuperview];
     [_endingButton removeFromSuperview];
     [_topOpeningButton removeFromSuperview];
-    [_topEndingButton removeFromSuperview];
     [_settingsButton removeFromSuperview];
     [_episodeButton removeFromSuperview];
     [_exitButton removeFromSuperview];
@@ -660,7 +755,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     [_forwardButton release];
     [_endingButton release];
     [_topOpeningButton release];
-    [_topEndingButton release];
     [_settingsButton release];
     [_episodeButton release];
     [_exitButton release];
@@ -678,7 +772,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     _forwardButton = nil;
     _endingButton = nil;
     _topOpeningButton = nil;
-    _topEndingButton = nil;
     _settingsButton = nil;
     _episodeButton = nil;
     _exitButton = nil;
@@ -728,10 +821,10 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
                             current >= openingStart && current < openingStop - 0.5;
     BOOL endingAvailable = endingStop > endingStart &&
                            current >= endingStart && current < endingStop - 0.5;
-    BOOL chromeVisible = !_controlsBar.hidden;
-    _endingButton.hidden = !chromeVisible || !ALPlayerShowEndingButton() || !endingAvailable;
-    _topOpeningButton.hidden = chromeVisible || !ALPlayerShowOpeningButton() || !openingAvailable;
-    _topEndingButton.hidden = chromeVisible || !ALPlayerShowEndingButton() || !endingAvailable;
+    BOOL openingWindow = openingAvailable && current < openingStart + 10.0;
+    BOOL endingWindow = endingAvailable && current < endingStart + 10.0;
+    _endingButton.hidden = !ALPlayerShowEndingButton() || !endingWindow;
+    _topOpeningButton.hidden = !ALPlayerShowOpeningButton() || !openingWindow;
     if (_episodeButton) {
         NSString *number = ALString([episode objectForKey:@"number"]);
         [_episodeButton setTitle:number.length ? [NSString stringWithFormat:@"серия %@", number]
@@ -828,12 +921,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
         NSString *suffix = [key isEqualToString:_qualityKey] ? @" · выбрано" : @"";
         [sheet addButtonWithTitle:[NSString stringWithFormat:@"качество: %@%@", key, suffix]];
     }
-    [sheet addButtonWithTitle:ALPlayerShowOpeningButton()
-        ? @"пропуск заставки: вкл" : @"пропуск заставки: выкл"];
-    [sheet addButtonWithTitle:ALPlayerShowEndingButton()
-        ? @"пропуск концовки: вкл" : @"пропуск концовки: выкл"];
-    [sheet addButtonWithTitle:ALPlayerAutoplayFromTitle()
-        ? @"автопродолжение: вкл" : @"автопродолжение: выкл"];
     [sheet showInView:self.view];
 }
 
@@ -841,21 +928,14 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     (void)sender;
     if (!_episodes.count) return;
     [_controlsHideTimer invalidate];
-    UIActionSheet *sheet = [[[UIActionSheet alloc] initWithTitle:@"выбор серии"
-                                                           delegate:self
-                                                  cancelButtonTitle:@"отмена"
-                                             destructiveButtonTitle:nil
-                                                  otherButtonTitles:nil] autorelease];
-    sheet.tag = 711;
-    for (NSDictionary *episode in _episodes) {
-        NSString *number = ALString([episode objectForKey:@"number"]);
-        NSString *name = ALString([episode objectForKey:@"name"]);
-        NSString *title = name.length
-            ? [NSString stringWithFormat:@"серия %@ · %@", number, name]
-            : [NSString stringWithFormat:@"серия %@", number];
-        [sheet addButtonWithTitle:title];
-    }
-    [sheet showInView:self.view];
+    ALEpisodePickerViewController *picker = [[[ALEpisodePickerViewController alloc]
+        initWithEpisodes:_episodes selectedIndex:_episodeIndex] autorelease];
+    [picker setDelegate:self];
+    UINavigationController *navigation = [[[UINavigationController alloc]
+        initWithRootViewController:picker] autorelease];
+    ALStyleNavigationBar(navigation.navigationBar);
+    if (ALIsPad()) navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    [self presentViewController:navigation animated:YES completion:nil];
 }
 
 - (void)actionSheet:(UIActionSheet *)actionSheet clickedButtonAtIndex:(NSInteger)buttonIndex {
@@ -869,29 +949,18 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
             if (separator.location != NSNotFound)
                 key = [key substringToIndex:separator.location];
             [self selectQualityKey:key];
-        } else if ([buttonTitle hasPrefix:@"пропуск заставки:"])
-            ALSetPlayerPreference(ALPlayerShowOpeningKey, !ALPlayerShowOpeningButton());
-        else if ([buttonTitle hasPrefix:@"пропуск концовки:"])
-            ALSetPlayerPreference(ALPlayerShowEndingKey, !ALPlayerShowEndingButton());
-        else if ([buttonTitle hasPrefix:@"автопродолжение:"])
-            ALSetPlayerPreference(ALPlayerAutoplayTitleKey, !ALPlayerAutoplayFromTitle());
+        }
         [self updatePlayerControls];
         return;
     }
-    if (actionSheet.tag == 711) {
-        for (NSUInteger index = 0; index < _episodes.count; index++) {
-            NSDictionary *episode = [_episodes objectAtIndex:index];
-            NSString *number = ALString([episode objectForKey:@"number"]);
-            NSString *name = ALString([episode objectForKey:@"name"]);
-            NSString *title = name.length
-                ? [NSString stringWithFormat:@"серия %@ · %@", number, name]
-                : [NSString stringWithFormat:@"серия %@", number];
-            if ([buttonTitle isEqualToString:title] && index != _episodeIndex) {
-                [self playEpisodeAtIndex:index];
-                break;
-            }
-        }
-    }
+}
+
+- (void)episodePicker:(ALEpisodePickerViewController *)picker
+ didSelectEpisodeAtIndex:(NSUInteger)index {
+    (void)picker;
+    [self dismissViewControllerAnimated:YES completion:nil];
+    if (index != _episodeIndex) [self playEpisodeAtIndex:index];
+    [self showMovieControls];
 }
 
 - (void)selectQualityKey:(NSString *)key {
@@ -921,7 +990,7 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 
 - (void)actionSheet:(UIActionSheet *)actionSheet didDismissWithButtonIndex:(NSInteger)buttonIndex {
     (void)buttonIndex;
-    if (actionSheet.tag == 710 || actionSheet.tag == 711)
+    if (actionSheet.tag == 710)
         [self showMovieControls];
 }
 
@@ -932,7 +1001,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     NSTimeInterval stop = [[episode objectForKey:@"openingStop"] doubleValue];
     if (stop > 0) {
         [self seekBy:stop - _movieController.moviePlayer.currentPlaybackTime];
-        [self showPlayerFeedback:@"пропущено" right:NO];
     }
 }
 
@@ -943,7 +1011,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     NSTimeInterval stop = [[episode objectForKey:@"endingStop"] doubleValue];
     if (stop > 0) {
         [self seekBy:stop - _movieController.moviePlayer.currentPlaybackTime];
-        [self showPlayerFeedback:@"пропущено" right:YES];
     }
 }
 
@@ -1005,6 +1072,7 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 - (void)exitTapped:(id)sender {
     (void)sender;
     [self saveMovieState];
+    _isRebuilding = YES;
     [self teardownMovieController];
     [self.navigationController popViewControllerAnimated:YES];
 }
@@ -1075,7 +1143,8 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 
 - (void)movieFinished:(NSNotification *)notification {
     MPMoviePlayerController *movie = [notification object];
-    if (![self isLiveMovie:movie] || _isRebuilding) return;
+    if (![self isLiveMovie:movie] || _isRebuilding || _needsRecovery || _didEnterBackground)
+        return;
     NSNumber *reason = [[notification userInfo]
                         objectForKey:MPMoviePlayerPlaybackDidFinishReasonUserInfoKey];
     if (reason && [reason integerValue] == MPMovieFinishReasonPlaybackError) {
@@ -1154,6 +1223,17 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 - (void)recoverMovieAfterActivation {
     if (_isRebuilding) return;
     if (!_localURL.length && !_sourceURL.length) return;
+
+    if (_movieController && _movieController.moviePlayer) {
+        MPMoviePlayerController *movie = _movieController.moviePlayer;
+        _needsRecovery = NO;
+        _didRestorePosition = NO;
+        _restoreAttempts = 0;
+        if (movie.loadState & (MPMovieLoadStatePlayable | MPMovieLoadStatePlaythroughOK))
+            [self restoreMoviePosition];
+        return;
+    }
+
     _isRebuilding = YES;
     NSTimeInterval time = _savedPlaybackTime;
     BOOL autoplay = _resumeAfterActivation;
@@ -1247,7 +1327,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 - (void)libraryPressed:(id)sender;
 - (void)starPressed:(id)sender;
 - (void)updateLibraryControls;
-- (void)resumeWatching;
 @end
 
 @implementation ALTitleViewController
@@ -1277,14 +1356,17 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     [super viewWillAppear:animated];
     [self applyTheme];
     [self.tableView reloadData];
+    [self layoutTitleHeader];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self layoutTitleHeader];
+    [self.tableView setNeedsLayout];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    if (self.navigationController.topViewController != self)
-        [NSObject cancelPreviousPerformRequestsWithTarget:self
-                                                 selector:@selector(resumeWatching)
-                                                   object:nil];
 }
 
 - (void)viewDidLoad {
@@ -1296,9 +1378,7 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     [self buildContentFromTitle:_titleData];
     self.tableView.tableHeaderView = [self headerView];
 
-    /* let title page paint before auto-resume player */
-    [self performSelector:@selector(resumeWatching) withObject:nil afterDelay:0.35];
-
+    /* show title page before loading remote content */
     if (!_episodes.count && !_torrents.count) {
         NSString *code = ALTitleCode(_titleData);
         [_api titleWithCode:code completion:^(id object, NSError *error) {
@@ -1310,30 +1390,7 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
             [self buildContentFromTitle:_titleData];
             self.tableView.tableHeaderView = [self headerView];
             [self.tableView reloadData];
-            [self performSelector:@selector(resumeWatching) withObject:nil afterDelay:0.2];
         }];
-    }
-}
-
-- (void)resumeWatching {
-    if (_didAutoResume || !ALPlayerAutoplayFromTitle()) return;
-    NSDictionary *saved = [ALLibraryStore watchingEntryForCode:ALTitleCode(_titleData)];
-    NSDictionary *savedEpisode = [saved objectForKey:@"episode"];
-    NSString *number = ALString([savedEpisode objectForKey:@"number"]);
-    if (!number.length || !_episodes.count) return;
-    for (NSUInteger index = 0; index < _episodes.count; index++) {
-        NSDictionary *episode = [_episodes objectAtIndex:index];
-        if (![ALString([episode objectForKey:@"number"]) isEqualToString:number]) continue;
-        NSTimeInterval time = [[saved objectForKey:@"playbackTime"] doubleValue];
-        NSTimeInterval duration = [[saved objectForKey:@"duration"] doubleValue];
-        BOOL continueCurrent = !(duration > 0 && time >= duration - 15.0 && index + 1 < _episodes.count);
-        if (!continueCurrent) index++;
-        _didAutoResume = YES;
-        ALPlayerViewController *player = [[[ALPlayerViewController alloc]
-            initWithTitle:_titleData episodes:_episodes index:index
-               restoreTime:continueCurrent ? time : 0] autorelease];
-        [self.navigationController pushViewController:player animated:YES];
-        return;
     }
 }
 
@@ -1417,13 +1474,13 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 
 - (void)layoutTitleHeader {
     if (!_titleHeader || _layoutBusy) return;
-    CGFloat width = MAX(320.0f, self.view.bounds.size.width);
+    CGFloat width = ALTitleContentWidth(self.view, self.tableView);
     CGFloat height = ALIsPad() ? 240.0f : 224.0f;
     _titleHeader.frame = CGRectMake(0, 0, width, height);
 
     UIImageView *poster = (UIImageView *)[_titleHeader viewWithTag:101];
     UILabel *name = (UILabel *)[_titleHeader viewWithTag:102];
-    UILabel *summary = (UILabel *)[_titleHeader viewWithTag:103];
+    UITextView *summary = (UITextView *)[_titleHeader viewWithTag:103];
     CGFloat textX = 138.0f;
     CGFloat textWidth = MAX(80.0f, width - textX - 12.0f);
     if (poster) poster.frame = CGRectMake(12, 12, 112, 158);
@@ -1446,7 +1503,7 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 }
 
 - (UIView *)headerView {
-    CGFloat width = MAX(320.0f, self.view.bounds.size.width);
+    CGFloat width = ALTitleContentWidth(self.view, self.tableView);
     CGFloat height = ALIsPad() ? 240.0f : 224.0f;
     [_titleHeader release];
     _titleHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
@@ -1482,12 +1539,16 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 
     NSString *description = ALString([_titleData objectForKey:@"description"]);
     if (!description.length) description = ALString([_titleData objectForKey:@"announce"]);
-    UILabel *summary = [[[UILabel alloc] initWithFrame:CGRectMake(138, 62, width - 150, 88)] autorelease];
+    UITextView *summary = [[[UITextView alloc] initWithFrame:CGRectMake(138, 62,
+                                                                          width - 150, 88)] autorelease];
     summary.text = description;
     summary.textColor = ALMutedText();
     summary.backgroundColor = [UIColor clearColor];
     summary.font = [UIFont systemFontOfSize:13];
-    summary.numberOfLines = 0;
+    summary.editable = NO;
+    summary.scrollEnabled = YES;
+    summary.showsVerticalScrollIndicator = YES;
+    summary.contentInset = UIEdgeInsetsZero;
     summary.tag = 103;
     [_titleHeader addSubview:summary];
 
@@ -1526,8 +1587,9 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
     ALLibraryStatus status = [ALLibraryStore statusForCode:code];
     NSInteger rating = [ALLibraryStore ratingForCode:code];
     NSString *statusText = status == ALLibraryStatusWatched ? @"просмотрено" :
-                           (status == ALLibraryStatusWatchLater ? @"посмотреть позже" :
-                            @"не добавлено");
+                           (status == ALLibraryStatusWatching ? @"смотрю" :
+                            (status == ALLibraryStatusWatchLater ? @"планирую смотреть" :
+                             @"не добавлено"));
     _libraryStatusLabel.text = rating > 0
         ? [NSString stringWithFormat:@"%@ · оценка %ld/5", statusText, (long)rating]
         : statusText;
@@ -1543,8 +1605,9 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
                                                             delegate:self
                                                    cancelButtonTitle:@"Отмена"
                                               destructiveButtonTitle:nil
-                                                    otherButtonTitles:@"Посмотреть позже",
+                                                    otherButtonTitles:@"Смотрю",
                                                                       @"Просмотрено",
+                                                                      @"Планирую смотреть",
                                                                       @"Удалить", nil] autorelease];
     sheet.tag = 700;
     [sheet showInView:self.view];
@@ -1557,9 +1620,17 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 }
 
 - (void)actionSheet:(UIActionSheet *)actionSheet clickedButtonAtIndex:(NSInteger)buttonIndex {
-    if (actionSheet.tag != 700 || buttonIndex > 2) return;
-    ALLibraryStatus status = buttonIndex == 0 ? ALLibraryStatusWatchLater :
-                             (buttonIndex == 1 ? ALLibraryStatusWatched : ALLibraryStatusNone);
+    if (actionSheet.tag != 700) return;
+    NSString *title = [actionSheet buttonTitleAtIndex:buttonIndex];
+    ALLibraryStatus status = ALLibraryStatusNone;
+    if ([title isEqualToString:@"Смотрю"])
+        status = ALLibraryStatusWatching;
+    else if ([title isEqualToString:@"Просмотрено"])
+        status = ALLibraryStatusWatched;
+    else if ([title isEqualToString:@"Планирую смотреть"])
+        status = ALLibraryStatusWatchLater;
+    else if (![title isEqualToString:@"Удалить"])
+        return;
     [ALLibraryStore setStatus:status forTitle:_titleData];
     [self updateLibraryControls];
 }
@@ -1731,9 +1802,6 @@ static NSString *ALQualityKeyForURL(NSDictionary *episode, NSString *url) {
 }
 
 - (void)dealloc {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self
-                                             selector:@selector(resumeWatching)
-                                               object:nil];
     [_titleData release];
     [_episodes release];
     [_torrents release];
