@@ -52,10 +52,6 @@
     ALSetPlayerPreference(ALPlayerShowEndingKey, sender.on);
 }
 
-- (void)autoplaySwitchChanged:(UISwitch *)sender {
-    ALSetPlayerPreference(ALPlayerAutoplayTitleKey, sender.on);
-}
-
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [super dealloc];
@@ -69,7 +65,7 @@
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     (void)tableView;
     if (section == 0) return 1;
-    if (section == 1) return 3;
+    if (section == 1) return 2;
     if (section == 2) return 1;
     return 2;
 }
@@ -117,16 +113,13 @@
     cell.detailTextLabel.text = nil;
 
     if (indexPath.section == 0) {
-        cell.textLabel.text = @"Тема";
-        UISegmentedControl *segment = [[[UISegmentedControl alloc]
-            initWithItems:[NSArray arrayWithObjects:@"Светлая", @"Тёмная", nil]] autorelease];
-        segment.frame = CGRectMake(0, 0, 170.0f, 30.0f);
-        segment.selectedSegmentIndex = ALDarkTheme() ? 1 : 0;
-        segment.segmentedControlStyle = UISegmentedControlStyleBar;
-        segment.tintColor = ALAccent();
-        [segment addTarget:self action:@selector(themeSegmentChanged:)
-          forControlEvents:UIControlEventValueChanged];
-        cell.accessoryView = segment;
+        cell.textLabel.text = @"Тёмная тема";
+        UISwitch *toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
+        toggle.onTintColor = ALAccent();
+        toggle.on = ALDarkTheme();
+        [toggle addTarget:self action:@selector(themeSwitchChanged:)
+         forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
     } else if (indexPath.section == 1) {
         UISwitch *toggle = [[[UISwitch alloc] initWithFrame:CGRectZero] autorelease];
         toggle.onTintColor = ALAccent();
@@ -141,18 +134,13 @@
             toggle.on = ALPlayerShowEndingButton();
             [toggle addTarget:self action:@selector(endingSwitchChanged:)
              forControlEvents:UIControlEventValueChanged];
-        } else {
-            cell.textLabel.text = @"Автопродолжение";
-            toggle.on = ALPlayerAutoplayFromTitle();
-            [toggle addTarget:self action:@selector(autoplaySwitchChanged:)
-             forControlEvents:UIControlEventValueChanged];
         }
     } else if (indexPath.section == 2) {
         cell.textLabel.text = @"API";
         cell.detailTextLabel.text = @"публичный v1";
     } else if (indexPath.row == 0) {
         cell.textLabel.text = @"Версия";
-        cell.detailTextLabel.text = @"aniliberty-v1.0.1-stable";
+        cell.detailTextLabel.text = @"aniliberty-v1.0.2-stable";
     } else {
         cell.textLabel.text = @"О приложении";
         cell.detailTextLabel.text = @"AniLiberty";
@@ -162,8 +150,8 @@
     return cell;
 }
 
-- (void)themeSegmentChanged:(UISegmentedControl *)segment {
-    BOOL dark = (segment.selectedSegmentIndex == 1);
+- (void)themeSwitchChanged:(UISwitch *)toggle {
+    BOOL dark = toggle.on;
     if (dark == ALDarkTheme()) return;
     ALSetDarkTheme(dark);
     [self.tableView reloadData];
