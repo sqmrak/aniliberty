@@ -10,12 +10,12 @@
     UISearchBar *_searchBar;
     UIScrollView *_genresScroll;
     UILabel *_expectedLabel;
-    UIButton *_scheduleButton;
     UIScrollView *_featuredScroll;
     UILabel *_statusLabel;
     UILabel *_sectionTitleLabel;
     NSInteger _selectedGenreId;
     NSString *_selectedGenreName;
     CGFloat _lastHeaderWidth;
+    NSUInteger _requestGeneration;
 }
 @end

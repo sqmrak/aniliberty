@@ -6,6 +6,12 @@
 #import "title_vc.h"
 #include <math.h>
 
+static CGFloat ALCatalogContentWidth(UIView *view, UITableView *tableView) {
+    CGFloat width = tableView.bounds.size.width;
+    if (width < 1.0f) width = view.bounds.size.width;
+    return MAX(320.0f, width);
+}
+
 @interface ALTitleCell : UITableViewCell {
     UIImageView *_posterView;
     UILabel *_titleLabel;
@@ -25,6 +31,8 @@
         self.backgroundColor = [UIColor clearColor];
         self.contentView.backgroundColor = [UIColor clearColor];
         self.selectionStyle = UITableViewCellSelectionStyleGray;
+        self.backgroundView = ALCellBackground(NO);
+        self.selectedBackgroundView = ALCellBackground(YES);
 
         _posterView = [[UIImageView alloc] initWithImage:ALPlaceholderImage()];
         _posterView.contentMode = UIViewContentModeScaleAspectFill;
@@ -134,7 +142,6 @@
 - (void)loadGenre:(NSInteger)genreId name:(NSString *)name;
 - (void)settingsPressed;
 - (void)randomReleasePressed;
-- (void)schedulePressed;
 - (void)refreshFeatured;
 - (void)refreshGenreChips;
 - (void)genreChipPressed:(UIButton *)button;
@@ -161,10 +168,10 @@
     _selectedGenreId = 0;
     _selectedGenreName = nil;
 
-    self.navigationItem.leftBarButtonItem = ALRedBarButtonItem(@"Обновить", self,
-                                                                 @selector(reloadPressed), 76.0f);
-    self.navigationItem.rightBarButtonItem = ALRedBarButtonItem(@"Настройки", self,
-                                                                  @selector(settingsPressed), 84.0f);
+    self.navigationItem.leftBarButtonItem = ALRedBarButtonItem(@"Настройки", self,
+                                                                 @selector(settingsPressed), 84.0f);
+    self.navigationItem.rightBarButtonItem = ALRedBarButtonItem(@"Обновить", self,
+                                                                  @selector(reloadPressed), 76.0f);
 
     [self buildHomeHeader];
     [self applyTheme];
@@ -179,6 +186,13 @@
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self applyTheme];
+    [self layoutHomeHeader];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self layoutHomeHeader];
+    [self.tableView setNeedsLayout];
 }
 
 - (void)applyTheme {
@@ -191,7 +205,6 @@
     if (_searchBar) ALStyleSearchBar(_searchBar);
     if (_expectedLabel) _expectedLabel.textColor = ALText();
     if (_statusLabel) _statusLabel.textColor = ALMutedText();
-    if (_scheduleButton) [_scheduleButton setTitleColor:ALAccent() forState:UIControlStateNormal];
     [self refreshGenreChips];
     [self.tableView reloadData];
 }
@@ -206,15 +219,14 @@
 
 - (void)layoutHomeHeader {
     if (!_homeHeader || _lastHeaderWidth < -1.0f) return;
-    CGFloat width = MAX(320.0f, self.view.bounds.size.width);
+    CGFloat width = ALCatalogContentWidth(self.view, self.tableView);
     CGFloat genresH = 40.0f;
     CGFloat headerHeight = ALIsPad() ? 288.0f : 272.0f;
     CGFloat featuredHeight = ALIsPad() ? 148.0f : 132.0f;
     _homeHeader.frame = CGRectMake(0, 0, width, headerHeight);
     _searchBar.frame = CGRectMake(0, 6, width, 44);
     _genresScroll.frame = CGRectMake(0, 52, width, genresH);
-    _expectedLabel.frame = CGRectMake(16, 96, MAX(80.0f, width - 160.0f), 27);
-    _scheduleButton.frame = CGRectMake(width - 126, 96, 112, 27);
+    _expectedLabel.frame = CGRectMake(16, 96, MAX(80.0f, width - 32.0f), 27);
     _featuredScroll.frame = CGRectMake(10, 128, width - 20, featuredHeight);
     _statusLabel.frame = CGRectMake(16, headerHeight - 20, width - 32, 20);
     /* reassign header once per width change (avoid nested layout loops) */
@@ -245,7 +257,7 @@
 }
 
 - (void)buildHomeHeader {
-    CGFloat width = MAX(320.0f, self.view.bounds.size.width);
+    CGFloat width = ALCatalogContentWidth(self.view, self.tableView);
     CGFloat headerHeight = ALIsPad() ? 288.0f : 272.0f;
     CGFloat featuredHeight = ALIsPad() ? 148.0f : 132.0f;
     _homeHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, headerHeight)];
@@ -269,22 +281,12 @@
     _genresScroll.canCancelContentTouches = YES;
     [_homeHeader addSubview:_genresScroll];
 
-    _expectedLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 96, width - 160, 27)];
-    _expectedLabel.text = @"Ожидается";
+    _expectedLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 96, width - 32, 27)];
+    _expectedLabel.text = @"Последние релизы";
     _expectedLabel.textColor = ALText();
     _expectedLabel.font = [UIFont boldSystemFontOfSize:18.0f];
     _expectedLabel.backgroundColor = [UIColor clearColor];
     [_homeHeader addSubview:_expectedLabel];
-
-    _scheduleButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    _scheduleButton.frame = CGRectMake(width - 126, 96, 112, 27);
-    [_scheduleButton setTitle:@"расписание  >" forState:UIControlStateNormal];
-    [_scheduleButton setTitleColor:ALAccent() forState:UIControlStateNormal];
-    _scheduleButton.titleLabel.font = [UIFont boldSystemFontOfSize:14.0f];
-    _scheduleButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
-    [_scheduleButton addTarget:self action:@selector(schedulePressed)
-              forControlEvents:UIControlEventTouchUpInside];
-    [_homeHeader addSubview:_scheduleButton];
 
     _featuredScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(10, 128,
                                                                        width - 20,
@@ -319,6 +321,7 @@
 }
 
 - (void)loadUpdates {
+    NSUInteger generation = ++_requestGeneration;
     _selectedGenreId = 0;
     [_selectedGenreName release];
     _selectedGenreName = nil;
@@ -327,6 +330,7 @@
     _statusLabel.hidden = NO;
     _statusLabel.text = @"загрузка обновлений";
     [_api updatesWithCompletion:^(id object, NSError *error) {
+        if (generation != _requestGeneration) return;
         if (error) {
             _statusLabel.text = [error localizedDescription];
             _statusLabel.hidden = NO;
@@ -372,6 +376,7 @@
         return;
     }
     _selectedGenreId = genreId;
+    NSUInteger generation = ++_requestGeneration;
     [_selectedGenreName release];
     _selectedGenreName = [name copy];
     _searchBar.text = @"";
@@ -380,6 +385,7 @@
     _statusLabel.hidden = NO;
     _statusLabel.text = [NSString stringWithFormat:@"загрузка: %@", name ?: @"жанр"];
     [_api catalogWithGenreId:genreId limit:40 completion:^(id object, NSError *error) {
+        if (generation != _requestGeneration) return;
         if (error) {
             _statusLabel.text = [error localizedDescription];
             _statusLabel.hidden = NO;
@@ -484,6 +490,7 @@
 }
 
 - (void)searchTitles:(NSString *)query {
+    NSUInteger generation = ++_requestGeneration;
     _selectedGenreId = 0;
     [_selectedGenreName release];
     _selectedGenreName = nil;
@@ -492,6 +499,7 @@
     _statusLabel.hidden = NO;
     _statusLabel.text = @"поиск";
     [_api search:query completion:^(id object, NSError *error) {
+        if (generation != _requestGeneration) return;
         if (error) {
             _statusLabel.text = [error localizedDescription];
             _statusLabel.hidden = NO;
@@ -574,14 +582,6 @@
     if (!_titles.count) return;
     NSUInteger index = (NSUInteger)(arc4random() % _titles.count);
     [self openTitleAtIndex:index];
-}
-
-- (void)schedulePressed {
-    [_searchBar resignFirstResponder];
-    _statusLabel.hidden = NO;
-    _statusLabel.text = @"расписание использует текущие релизы";
-    [self.tableView setContentOffset:CGPointMake(0, -self.tableView.contentInset.top)
-                             animated:YES];
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
@@ -675,7 +675,6 @@
     [_searchBar release];
     [_genresScroll release];
     [_expectedLabel release];
-    [_scheduleButton release];
     [_featuredScroll release];
     [_statusLabel release];
     [super dealloc];
