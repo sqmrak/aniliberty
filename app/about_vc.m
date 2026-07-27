@@ -100,7 +100,7 @@
     [header addSubview:avatar];
 
     UILabel *name = [[[UILabel alloc] initWithFrame:CGRectMake(120, 34, 188, 28)] autorelease];
-    name.text = @"AniLiberty v1.0.1-stable";
+    name.text = @"AniLiberty v1.0.2-stable";
     name.textColor = ALText();
     name.backgroundColor = [UIColor clearColor];
     name.font = [UIFont boldSystemFontOfSize:17];
@@ -141,7 +141,7 @@
     text.font = [UIFont systemFontOfSize:12];
     text.numberOfLines = 0;
     text.tag = 21;
-    text.text = @"Клиент AniLiberty для iOS 5-10.\n\nПросматривайте релизы и серии через публичный API. HLS-видео воспроизводится внутри приложения, а torrent-файлы сохраняются локально.\n\nСборка для armv7 и arm64.\nВерсия: aniliberty-v1.0.1-stable";
+    text.text = @"Клиент AniLiberty для iOS 5-10.\n\nПросматривайте релизы и серии через публичный API. HLS-видео воспроизводится внутри приложения, а torrent-файлы сохраняются локально.\n\nСборка для armv7 и arm64.\nВерсия: aniliberty-v1.0.2-stable";
     [card addSubview:text];
     return footer;
 }
@@ -172,7 +172,7 @@
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     cell.textLabel.text = @"Версия";
-    cell.detailTextLabel.text = @"aniliberty-v1.0.1-stable";
+        cell.detailTextLabel.text = @"aniliberty-v1.0.2-stable";
     return cell;
 }
 

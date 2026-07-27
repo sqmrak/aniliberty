@@ -17,9 +17,9 @@
 	<key>CFBundleSignature</key>
 	<string>ANLB</string>
 	<key>CFBundleShortVersionString</key>
-	<string>aniliberty-v1.0.1-stable</string>
+	<string>aniliberty-v1.0.2-stable</string>
 	<key>CFBundleVersion</key>
-	<string>1001</string>
+	<string>1002</string>
 	<key>CFBundleIconFiles</key>
 	<array>
 		<string>Icon.png</string>
