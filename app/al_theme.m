@@ -2,6 +2,12 @@
 #import "app_common.h"
 #include <math.h>
 
+static UIColor *ALCellBorderColor(void) {
+    return ALDarkTheme()
+        ? [UIColor colorWithWhite:1.0f alpha:0.42f]
+        : ALSeparatorColor();
+}
+
 @interface ALThemeGradientView : UIView {
     BOOL _cell;
     BOOL _selected;
@@ -57,7 +63,7 @@
             : ALSurface();
         self.layer.cornerRadius = 9.0f;
         self.layer.borderWidth = 1.0f;
-        self.layer.borderColor = ALSeparatorColor().CGColor;
+        self.layer.borderColor = ALCellBorderColor().CGColor;
     } else {
         self.backgroundColor = ALBackground();
     }
@@ -67,20 +73,24 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     _gradient.frame = self.bounds;
+    if (_cell) {
+        self.layer.borderWidth = 1.0f;
+        self.layer.borderColor = ALCellBorderColor().CGColor;
+    }
     UIColor *top;
     UIColor *bottom;
     if (_cell) {
         if (ALDarkTheme()) {
-            top = _selected ? ALColor(0.32f, 0.14f, 0.15f, 1.0f) : ALColor(0.18f, 0.18f, 0.20f, 1.0f);
-            bottom = _selected ? ALColor(0.24f, 0.10f, 0.11f, 1.0f) : ALColor(0.14f, 0.14f, 0.16f, 1.0f);
+            top = _selected ? ALColor(0.31f, 0.12f, 0.14f, 1.0f) : ALSurface();
+            bottom = top;
         } else {
             top = _selected ? ALColor(1.0f, 0.95f, 0.95f, 1.0f) : [UIColor whiteColor];
             bottom = _selected ? ALColor(1.0f, 0.88f, 0.88f, 1.0f) : ALColor(0.985f, 0.985f, 0.985f, 1.0f);
         }
     } else {
         if (ALDarkTheme()) {
-            top = ALColor(0.14f, 0.14f, 0.15f, 1.0f);
-            bottom = ALBackground();
+            top = ALBackground();
+            bottom = top;
         } else {
             top = ALColor(0.98f, 0.98f, 0.98f, 1.0f);
             bottom = ALBackground();
